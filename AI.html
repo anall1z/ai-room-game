@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Tycoon — Школьник и его ИИ</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      overflow: hidden;
+      background: #1a1a2e;
+      color: #fff;
+      user-select: none;
+    }
+
+    #scene {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #hud {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      display: flex;
+      gap: 12px;
+      z-index: 10;
+      flex-wrap: wrap;
+    }
+
+    .hud-item {
+      background: rgba(20, 20, 40, 0.8);
+      padding: 8px 16px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 15px;
+      border: 1px solid rgba(255,255,255,0.1);
+      backdrop-filter: blur(8px);
+    }
+
+    .panel {
+      position: fixed;
+      bottom: 90px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(20, 20, 40, 0.85);
+      padding: 20px 28px;
+      border-radius: 16px;
+      text-align: center;
+      min-width: 320px;
+      border: 1px solid rgba(255,255,255,0.1);
+      backdrop-filter: blur(12px);
+      z-index: 10;
+    }
+
+    .panel h2 {
+      font-size: 18px;
+      margin-bottom: 12px;
+      font-weight: 600;
+    }
+
+    .progress-wrap {
+      width: 100%;
+      height: 10px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 5px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #4f8cff, #8b5cf6);
+      transition: width 0.1s linear;
+      border-radius: 5px;
+    }
+
+    #train-status {
+      font-size: 13px;
+      color: #aaa;
+      margin-bottom: 12px;
+    }
+
+    .btn, .btn-primary, .btn-danger {
+      cursor: pointer;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      font-family: inherit;
+      transition: transform 0.1s, opacity 0.2s;
+    }
+
+    .btn:hover, .btn-primary:hover, .btn-danger:hover {
+      transform: translateY(-1px);
+    }
+
+    .btn:active, .btn-primary:active, .btn-danger:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #4f8cff, #8b5cf6);
+      color: #fff;
+      width: 100%;
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn {
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+
+    .btn-danger {
+      background: rgba(255, 80, 80, 0.2);
+      color: #ff8080;
+      border: 1px solid rgba(255, 80, 80, 0.3);
+    }
+
+    #bottom-bar {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 12px;
+      z-index: 10;
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      backdrop-filter: blur(4px);
+    }
+
+    .modal.hidden { display: none; }
+
+    .modal-content {
+      background: #1e1e3a;
+      padding: 24px;
+      border-radius: 16px;
+      width: 90%;
+      max-width: 560px;
+      max-height: 80vh;
+      overflow-y: auto;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .modal-header h2 { font-size: 20px; }
+
+    .btn-close {
+      background: none;
+      border: none;
+      color: #fff;
+      font-size: 24px;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 8px;
+    }
+    .btn-close:hover { background: rgba(255,255,255,0.1); }
+
+    .shop-item {
+      background: rgba(255,255,255,0.05);
+      padding: 16px;
+      border-radius: 12px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .shop-item-info h3 {
+      font-size: 16px;
+      margin-bottom: 4px;
+    }
+    .shop-item-info p {
+      font-size: 13px;
+      color: #aaa;
+    }
+
+    .shop-item .btn {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .btn-owned {
+      background: rgba(80, 200, 120, 0.2);
+      color: #80e0a0;
+      border: 1px solid rgba(80, 200, 120, 0.4);
+      cursor: default;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="scene"></canvas>
+
+    <div id="hud">
+      <div class="hud-item">💰 <span id="hud-money">0</span> ₽</div>
+      <div class="hud-item">🧠 ИИ ур. <span id="hud-ai-level">1</span></div>
+      <div class="hud-item">⚡ <span id="hud-pc-name">Древний ПК</span></div>
+    </div>
+
+    <div id="train-panel" class="panel">
+      <h2 id="train-title">Обучение ИИ</h2>
+      <div class="progress-wrap">
+        <div id="train-progress" class="progress-bar"></div>
+      </div>
+      <p id="train-status">Нажми, чтобы начать обучение</p>
+      <button id="btn-train" class="btn-primary">🧠 Обучать ИИ</button>
+    </div>
+
+    <div id="bottom-bar">
+      <button id="btn-shop" class="btn">🛒 Магазин</button>
+      <button id="btn-reset" class="btn btn-danger">🗑 Сброс</button>
+    </div>
+
+    <div id="shop-modal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>🛒 Магазин железа</h2>
+          <button id="btn-close-shop" class="btn-close">✕</button>
+        </div>
+        <div id="shop-items"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // ===================== ЛОКАЛИЗАЦИЯ =====================
+    const ru = {
+      train: {
+        start: '🧠 Обучать ИИ',
+        statusIdle: 'Нажми, чтобы начать обучение',
+        statusTraining: 'Обучение... {percent}%',
+        statusMax: 'Максимальный уровень ИИ достигнут',
+      },
+      shop: { buy: 'Купить', owned: 'Куплено' },
+      pcNames: {
+        1: 'Древний ПК (Pentium)',
+        2: 'Старый ноутбук (i3)',
+        3: 'Домашний ПК (i5)',
+        4: 'Игровая сборка (Ryzen)',
+        5: 'Монстр (Threadripper)',
+      },
+      items: {
+        cpu: { name: 'Процессор', desc: 'Скорость обучения ИИ (+15%/ур.)' },
+        ram: { name: 'Память RAM', desc: 'Больше задач одновременно' },
+        gpu: { name: 'Видеокарта', desc: 'Ускоряет нейросети (+25%/ур.)' },
+        ssd: { name: 'SSD-диск', desc: 'Быстрая загрузка данных (+10%/ур.)' },
+      },
+    };
+
+    // ===================== СОСТОЯНИЕ =====================
+    const SAVE_KEY = 'ai-tycoon-save-v1';
+    const DEFAULT_STATE = {
+      money: 0,
+      aiLevel: 1,
+      pcTier: 1,
+      upgrades: { cpu: 0, ram: 0, gpu: 0, ssd: 0 },
+      training: false,
+      trainingProgress: 0,
+    };
+
+    function cloneDefault() {
+      return { ...DEFAULT_STATE, upgrades: { ...DEFAULT_STATE.upgrades } };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return cloneDefault();
+        const parsed = JSON.parse(raw);
+        return {
+          ...cloneDefault(),
+          ...parsed,
+          upgrades: { ...DEFAULT_STATE.upgrades, ...(parsed.upgrades || {}) },
+        };
+      } catch {
+        return cloneDefault();
+      }
+    }
+
+    function saveState(state) {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Save failed:', e);
+      }
+    }
+
+    function resetSave() {
+      localStorage.removeItem(SAVE_KEY);
+    }
+
+    // ===================== БАЛАНС =====================
+    const BALANCE = {
+      aiMaxLevel: 10,
+      incomePerSec: (lvl) => 1 + lvl * 0.5,
+      trainSpeed: (state) => {
+        const pcFactor = 1 + (state.pcTier - 1) * 0.5;
+        const upg = state.upgrades;
+        const cpuFactor = 1 + upg.cpu * 0.15;
+        const gpuFactor = 1 + upg.gpu * 0.25;
+        const ssdFactor = 1 + upg.ssd * 0.10;
+        return pcFactor * cpuFactor * gpuFactor * ssdFactor;
+      },
+      trainDuration: 12,
+    };
+
+    // ===================== THREE.JS СЦЕНА =====================
+    const canvas = document.getElementById('scene');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x2a2a4a);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0x2a2a4a, 15, 40);
+
+    const camera = new THREE.PerspectiveCamera(
+      55,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      100
+    );
+    camera.position.set(6, 5, 8);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+    dirLight.position.set(5, 10, 5);
+    scene.add(dirLight);
+
+    const lampLight = new THREE.PointLight(0xffaa55, 8, 12, 2);
+    lampLight.position.set(2, 3, -2);
+    scene.add(lampLight);
+
+    function buildRoom() {
+      const floorMat = new THREE.MeshLambertMaterial({ color: 0x3a2f4a });
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      scene.add(floor);
+
+      const wallMat = new THREE.MeshLambertMaterial({ color: 0x4a3f5a });
+
+      const backWall = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), wallMat);
+      backWall.position.set(0, 3, -6);
+      scene.add(backWall);
+
+      const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), wallMat);
+      leftWall.rotation.y = Math.PI / 2;
+      leftWall.position.set(-6, 3, 0);
+      scene.add(leftWall);
+
+      const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), wallMat);
+      rightWall.rotation.y = -Math.PI / 2;
+      rightWall.position.set(6, 3, 0);
+      scene.add(rightWall);
+
+      const bedMat = new THREE.MeshLambertMaterial({ color: 0x6a5a8a });
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(2, 0.5, 4), bedMat);
+      bed.position.set(-4, 0.25, 2);
+      scene.add(bed);
+
+      const pillow = new THREE.Mesh(
+        new THREE.BoxGeometry(1.6, 0.2, 0.8),
+        new THREE.MeshLambertMaterial({ color: 0xddddee })
+      );
+      pillow.position.set(-4, 0.6, 0.3);
+      scene.add(pillow);
+
+      const rug = new THREE.Mesh(
+        new THREE.PlaneGeometry(3, 2),
+        new THREE.MeshLambertMaterial({ color: 0x8a4a6a })
+      );
+      rug.rotation.x = -Math.PI / 2;
+      rug.position.set(0, 0.01, 1);
+      scene.add(rug);
+
+      const windowMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.2, 1.6),
+        new THREE.MeshBasicMaterial({ color: 0x9ec5ff })
+      );
+      windowMesh.position.set(3.5, 3.5, -5.99);
+      scene.add(windowMesh);
+    }
+
+    function buildPC() {
+      const group = new THREE.Group();
+      group.position.set(1.5, 0, -3);
+
+      const deskMat = new THREE.MeshLambertMaterial({ color: 0x5a4a3a });
+      const deskTop = new THREE.Mesh(new THREE.BoxGeometry(3, 0.15, 1.5), deskMat);
+      deskTop.position.y = 0.9;
+      group.add(deskTop);
+
+      const legGeo = new THREE.BoxGeometry(0.15, 0.9, 0.15);
+      const legPositions = [
+        [-1.4, 0.45, -0.65], [1.4, 0.45, -0.65],
+        [-1.4, 0.45, 0.65],  [1.4, 0.45, 0.65],
+      ];
+      legPositions.forEach(p => {
+        const leg = new THREE.Mesh(legGeo, deskMat);
+        leg.position.set(p[0], p[1], p[2]);
+        group.add(leg);
+      });
+
+      const monitor = new THREE.Group();
+      monitor.position.set(0, 1.5, -0.3);
+
+      const screenMat = new THREE.MeshBasicMaterial({ color: 0x4f8cff });
+      const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.8), screenMat);
+      screen.position.z = 0.05;
+      monitor.add(screen);
+
+      const frameMat = new THREE.MeshLambertMaterial({ color: 0x222222 });
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 0.08), frameMat);
+      monitor.add(frame);
+
+      const stand = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.4, 0.1), frameMat);
+      stand.position.set(0, -0.6, 0);
+      monitor.add(stand);
+
+      group.add(monitor);
+
+      const caseMat = new THREE.MeshLambertMaterial({ color: 0x333344 });
+      const pcCase = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.0, 1.0), caseMat);
+      pcCase.position.set(1.0, 1.4, 0);
+      group.add(pcCase);
+
+      const kb = new THREE.Mesh(
+        new THREE.BoxGeometry(1.0, 0.05, 0.3),
+        new THREE.MeshLambertMaterial({ color: 0x222222 })
+      );
+      kb.position.set(0, 1.0, 0.4);
+      group.add(kb);
+
+      const mug = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.12, 0.1, 0.2, 12),
+        new THREE.MeshLambertMaterial({ color: 0xffffff })
+      );
+      mug.position.set(-1.0, 1.1, 0.3);
+      group.add(mug);
+
+      scene.add(group);
+
+      return { group, monitorScreen: screen, pcCase, caseMat, screenMat, rgbStrip: null };
+    }
+
+    function applyPcTier(pcGroup, tier) {
+      const colors = { 1: 0x333344, 2: 0x3d3d55, 3: 0x2f3f55, 4: 0x224466, 5: 0x1a1a2e };
+      pcGroup.caseMat.color.setHex(colors[tier] || 0x333344);
+
+      if (tier >= 4 && !pcGroup.rgbStrip) {
+        const strip = new THREE.Mesh(
+          new THREE.BoxGeometry(0.45, 0.05, 0.05),
+          new THREE.MeshBasicMaterial({ color: 0xff4488 })
+        );
+        strip.position.set(0, 0.45, 0.53);
+        pcGroup.pcCase.add(strip);
+        pcGroup.rgbStrip = strip;
+      }
+      if (tier >= 5 && pcGroup.rgbStrip) {
+        pcGroup.rgbStrip.material.color.setHex(0x44ff88);
+      }
+    }
+
+    buildRoom();
+    const pcGroup = buildPC();
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.enablePan = false;
+    controls.minDistance = 5;
+    controls.maxDistance = 14;
+    controls.minPolarAngle = Math.PI * 0.15;
+    controls.maxPolarAngle = Math.PI * 0.55;
+    controls.minAzimuthAngle = -Math.PI * 0.7;
+    controls.maxAzimuthAngle = Math.PI * 0.7;
+    controls.target.set(0, 1.5, 0);
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ===================== UI =====================
+    const els = {
+      money: document.getElementById('hud-money'),
+      aiLevel: document.getElementById('hud-ai-level'),
+      pcName: document.getElementById('hud-pc-name'),
+      trainBtn: document.getElementById('btn-train'),
+      trainProgress: document.getElementById('train-progress'),
+      trainStatus: document.getElementById('train-status'),
+      shopBtn: document.getElementById('btn-shop'),
+      shopModal: document.getElementById('shop-modal'),
+      closeShop: document.getElementById('btn-close-shop'),
+      shopItems: document.getElementById('shop-items'),
+      resetBtn: document.getElementById('btn-reset'),
+    };
+
+    const SHOP_ITEMS = [
+      { id: 'cpu', name: ru.items.cpu.name, desc: ru.items.cpu.desc, basePrice: 50, max: 5 },
+      { id: 'ram', name: ru.items.ram.name, desc: ru.items.ram.desc, basePrice: 40, max: 5 },
+      { id: 'gpu', name: ru.items.gpu.name, desc: ru.items.gpu.desc, basePrice: 80, max: 5 },
+      { id: 'ssd', name: ru.items.ssd.name, desc: ru.items.ssd.desc, basePrice: 30, max: 5 },
+    ];
+
+    function priceOf(item) {
+      const level = state.upgrades[item.id] || 0;
+      return Math.floor(item.basePrice * Math.pow(1.6, level));
+    }
+
+    function renderHUD() {
+      els.money.textContent = Math.floor(state.money);
+      els.aiLevel.textContent = state.aiLevel;
+      els.pcName.textContent = ru.pcNames[state.pcTier] || ru.pcNames[1];
+    }
+
+    function renderTraining() {
+      const pct = Math.floor(state.trainingProgress * 100);
+      els.trainProgress.style.width = `${pct}%`;
+
+      if (state.aiLevel >= BALANCE.aiMaxLevel) {
+        els.trainBtn.disabled = true;
+        els.trainBtn.textContent = '🏆 Максимум';
+        els.trainStatus.textContent = ru.train.statusMax;
+        return;
+      }
+
+      if (!state.training) {
+        els.trainBtn.disabled = false;
+        els.trainBtn.textContent = ru.train.start;
+        els.trainStatus.textContent = ru.train.statusIdle;
+      } else {
+        els.trainBtn.disabled = true;
+        els.trainStatus.textContent = ru.train.statusTraining.replace('{percent}', pct);
+      }
+    }
+
+    function renderShop() {
+      els.shopItems.innerHTML = '';
+      SHOP_ITEMS.forEach(item => {
+        const level = state.upgrades[item.id] || 0;
+        const maxed = level >= item.max;
+        const price = priceOf(item);
+
+        const row = document.createElement('div');
+        row.className = 'shop-item';
+        row.innerHTML = `
+          <div class="shop-item-info">
+            <h3>${item.name} <span style="color:#8b5cf6">ур. ${level}/${item.max}</span></h3>
+            <p>${item.desc}</p>
+          </div>
+        `;
+
+        const btn = document.createElement('button');
+        btn.className = maxed ? 'btn btn-owned' : 'btn';
+        btn.textContent = maxed ? ru.shop.owned : `${ru.shop.buy} — ${price} ₽`;
+        btn.disabled = maxed || state.money < price;
+
+        if (!maxed) {
+          btn.addEventListener('click', () => {
+            if (state.money >= price) {
+              actions.buyUpgrade(item.id, price);
+              renderShop();
+            }
+          });
+        }
+        row.appendChild(btn);
+        els.shopItems.appendChild(row);
+      });
+    }
+
+    function updateUI() {
+      renderHUD();
+      renderTraining();
+      if (!els.shopModal.classList.contains('hidden')) renderShop();
+    }
+
+    // ===================== СОСТОЯНИЕ ИГРЫ =====================
+    let state = loadState();
+    applyPcTier(pcGroup, state.pcTier);
+
+    const actions = {
+      startTraining() {
+        if (state.training) return;
+        if (state.aiLevel >= BALANCE.aiMaxLevel) return;
+        state.training = true;
+        state.trainingProgress = 0;
+        saveState(state);
+        updateUI();
+      },
+
+      buyUpgrade(id, price) {
+        if (state.money < price) return;
+        state.money -= price;
+        state.upgrades[id] = (state.upgrades[id] || 0) + 1;
+
+        const totalUpgrades = Object.values(state.upgrades).reduce((a, b) => a + b, 0);
+        const newTier = Math.min(5, 1 + Math.floor(totalUpgrades / 3));
+        if (newTier > state.pcTier) {
+          state.pcTier = newTier;
+          applyPcTier(pcGroup, state.pcTier);
+        }
+
+        saveState(state);
+        updateUI();
+      },
+
+      resetGame() {
+        resetSave();
+        state = loadState();
+        applyPcTier(pcGroup, state.pcTier);
+        updateUI();
+      },
+    };
+
+    els.trainBtn.addEventListener('click', () => actions.startTraining());
+    els.shopBtn.addEventListener('click', () => {
+      renderShop();
+      els.shopModal.classList.remove('hidden');
+    });
+    els.closeShop.addEventListener('click', () => els.shopModal.classList.add('hidden'));
+    els.shopModal.addEventListener('click', (e) => {
+      if (e.target === els.shopModal) els.shopModal.classList.add('hidden');
+    });
+    els.resetBtn.addEventListener('click', () => {
+      if (confirm('Сбросить весь прогресс?')) actions.resetGame();
+    });
+
+    updateUI();
+
+    // ===================== ИГРОВОЙ ЦИКЛ =====================
+    const clock = new THREE.Clock();
+
+    function tick() {
+      const dt = Math.min(clock.getDelta(), 0.1);
+
+      if (state.training) {
+        const speed = BALANCE.trainSpeed(state);
+        const duration = BALANCE.trainDuration / speed;
+        state.trainingProgress += dt / duration;
+
+        const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.01);
+        pcGroup.screenMat.color.setRGB(
+          0.31 + pulse * 0.3,
+          0.55 + pulse * 0.2,
+          1.0
+        );
+
+        state.money += BALANCE.incomePerSec(state.aiLevel) * dt;
+
+        if (state.trainingProgress >= 1) {
+          state.training = false;
+          state.trainingProgress = 0;
+          state.aiLevel = Math.min(BALANCE.aiMaxLevel, state.aiLevel + 1);
+          saveState(state);
+          pcGroup.screenMat.color.setHex(0x4f8cff);
+        }
+      } else {
+        const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.003);
+        pcGroup.screenMat.color.setRGB(
+          0.31 + pulse * 0.05,
+          0.55 + pulse * 0.05,
+          1.0
+        );
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+      updateUI();
+      requestAnimationFrame(tick);
+    }
+
+    tick();
+    setInterval(() => saveState(state), 5000);
+  </script>
+</body>
+</html>
