@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>AI Tycoon</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#8b5cf6">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { height: 100%; overscroll-behavior: none; }
@@ -883,7 +887,7 @@ function doInteract(it) {
       showToast('🥪 Нашёл бутерброд! +5 ₽');
     } else showToast('🧊 Холодильник пуст...');
   }
-  else if (it.id === 'tv') showToast('📺 По ТВ - новости про ИИ');
+ else if (it.id === 'tv') showToast('📺 По ТВ — новости про ИИ');
   else if (it.id === 'door') {
     const inside = player.pos.z < WORLD.doorZ;
     if (inside) { player.pos.set(WORLD.doorX, 0, 5.5); player.yaw = Math.PI; showToast('🚶 Вышел на улицу'); }
@@ -1359,6 +1363,11 @@ function tick() {
 
 tick();
 setInterval(saveState, 5000);
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW error', e));
+  });
+}
 </script>
 </body>
 </html>
