@@ -1,0 +1,1569 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<title>AI Tycoon</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overscroll-behavior: none; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    overflow: hidden; background: #1a1a2e; color: #fff;
+    user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent; touch-action: none;
+  }
+  #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+  #hud {
+    position: fixed; top: 16px; left: 16px;
+    display: flex; gap: 10px; z-index: 10; flex-wrap: wrap;
+    padding-top: env(safe-area-inset-top);
+  }
+  .hud-item {
+    background: rgba(20,20,40,0.8);
+    padding: 8px 14px; border-radius: 12px;
+    font-weight: 600; font-size: 14px;
+    border: 1px solid rgba(255,255,255,0.1);
+    backdrop-filter: blur(8px);
+  }
+  #hud-location { font-size: 13px; color: #aaa; }
+
+  #ai-progress-wrap {
+    position: fixed; top: 64px; left: 16px; width: 200px;
+    background: rgba(20,20,40,0.8); border-radius: 10px;
+    padding: 6px 10px; border: 1px solid rgba(255,255,255,0.1);
+    z-index: 10; backdrop-filter: blur(8px); display: none;
+  }
+  #ai-progress-wrap.show { display: block; }
+  #ai-progress-label { font-size: 11px; color: #aaa; margin-bottom: 4px; }
+  #ai-progress-bar-bg {
+    width: 100%; height: 8px; background: rgba(255,255,255,0.1);
+    border-radius: 4px; overflow: hidden;
+  }
+  #ai-progress-bar-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #4f8cff, #8b5cf6);
+    transition: width 0.1s linear;
+  }
+
+  #interact-hint {
+    position: fixed; bottom: 30%; left: 50%;
+    transform: translateX(-50%);
+    background: rgba(20,20,40,0.92);
+    padding: 12px 24px; border-radius: 14px;
+    font-size: 16px; font-weight: 600;
+    border: 1px solid rgba(139,92,246,0.6);
+    z-index: 20; display: none; pointer-events: auto;
+    cursor: pointer; backdrop-filter: blur(8px);
+  }
+  #interact-hint.show { display: block; animation: pulse 1.5s infinite; }
+  @keyframes pulse {
+    0%,100% { transform: translateX(-50%) scale(1); }
+    50% { transform: translateX(-50%) scale(1.04); }
+  }
+
+  #joystick {
+    position: fixed; bottom: 30px; left: 30px;
+    width: 120px; height: 120px; border-radius: 50%;
+    background: rgba(255,255,255,0.08);
+    border: 2px solid rgba(255,255,255,0.2);
+    z-index: 15; display: none; touch-action: none;
+  }
+  #joystick-knob {
+    position: absolute; width: 50px; height: 50px;
+    border-radius: 50%; background: rgba(139,92,246,0.7);
+    top: 35px; left: 35px;
+  }
+
+  #pc-screen {
+    position: fixed; inset: 0; background: #0a0a14;
+    z-index: 100; display: none; flex-direction: column;
+  }
+  #pc-screen.show { display: flex; }
+  #pc-topbar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 20px; background: #15152a;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    padding-top: calc(12px + env(safe-area-inset-top));
+  }
+  #pc-topbar h2 { font-size: 16px; }
+  .pc-exit {
+    background: rgba(255,80,80,0.2); color: #ff8080;
+    border: 1px solid rgba(255,80,80,0.3);
+    padding: 8px 16px; border-radius: 10px;
+    cursor: pointer; font-weight: 600;
+    font-size: 14px; min-height: 40px;
+  }
+  #pc-apps {
+    display: flex; gap: 8px; padding: 12px 20px;
+    background: #10101f;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    overflow-x: auto;
+  }
+  .pc-app-btn {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: #fff; padding: 10px 18px; border-radius: 10px;
+    cursor: pointer; font-weight: 600; font-size: 14px;
+    white-space: nowrap; min-height: 44px;
+  }
+  .pc-app-btn.active { background: rgba(139,92,246,0.4); border-color: #8b5cf6; }
+  #pc-content { flex: 1; overflow-y: auto; padding: 20px; }
+  .app-title { font-size: 20px; font-weight: 700; margin-bottom: 16px; }
+
+  .net-tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .net-tab {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: #fff; padding: 8px 14px; border-radius: 8px;
+    cursor: pointer; font-size: 13px; min-height: 40px;
+  }
+  .net-tab.active { background: rgba(79,140,255,0.4); border-color: #4f8cff; }
+  .feed-post {
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 14px; margin-bottom: 14px; overflow: hidden;
+  max-width: 700px; margin-left: auto; margin-right: auto;
+}
+.feed-img {
+  height: 110px; display: flex; align-items: center; justify-content: center;
+  font-size: 48px; background: linear-gradient(135deg, #1e1e3a, #2a2a5a);
+}
+.feed-body { padding: 14px 16px; }
+.feed-body h3 { font-size: 16px; margin-bottom: 6px; color: #c4b5fd; }
+.feed-body p { font-size: 13px; color: #bbb; line-height: 1.5; }
+
+#ai-chat {
+  display: flex; flex-direction: column; gap: 12px;
+  max-width: 700px; margin: 0 auto;
+}
+.chat-msg {
+  padding: 12px 16px; border-radius: 12px;
+  max-width: 80%; font-size: 14px; line-height: 1.5;
+}
+.chat-msg.ai {
+  background: rgba(139,92,246,0.2); align-self: flex-start;
+  border: 1px solid rgba(139,92,246,0.3);
+}
+.chat-msg.user {
+  background: rgba(79,140,255,0.2); align-self: flex-end;
+  border: 1px solid rgba(79,140,255,0.3);
+}
+#ai-chat-input-row {
+  display: flex; gap: 8px; max-width: 700px; margin: 16px auto 0;
+}
+#ai-chat-input {
+  flex: 1; background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.15);
+  color: #fff; padding: 12px 16px; border-radius: 10px;
+  font-size: 14px; font-family: inherit; min-height: 48px;
+}
+#ai-chat-send {
+  background: linear-gradient(135deg, #4f8cff, #8b5cf6);
+  border: none; color: #fff; padding: 12px 20px;
+  border-radius: 10px; cursor: pointer; font-weight: 600; min-height: 48px;
+}
+
+.shop-item {
+  background: rgba(255,255,255,0.05); padding: 16px;
+  border-radius: 12px; margin-bottom: 12px;
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 16px; border: 1px solid rgba(255,255,255,0.08);
+  max-width: 700px; margin-left: auto; margin-right: auto;
+}
+.shop-item-info h3 { font-size: 16px; margin-bottom: 4px; }
+.shop-item-info p { font-size: 13px; color: #aaa; }
+.shop-buy-btn {
+  background: rgba(139,92,246,0.3);
+  border: 1px solid rgba(139,92,246,0.5);
+  color: #fff; padding: 10px 18px; border-radius: 10px;
+  cursor: pointer; font-weight: 600; font-size: 14px;
+  white-space: nowrap; min-height: 44px;
+}
+.shop-buy-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.shop-buy-btn.owned {
+  background: rgba(80,200,120,0.2); color: #80e0a0;
+  border-color: rgba(80,200,120,0.4); cursor: default;
+}
+
+#minigame-wrap { max-width: 600px; margin: 0 auto; text-align: center; }
+#minigame-info { margin-bottom: 16px; font-size: 15px; color: #ccc; }
+#minigame-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 8px; max-width: 320px; width: 90vw; margin: 0 auto;
+}
+.mg-cell {
+  aspect-ratio: 1; background: rgba(255,255,255,0.08);
+  border-radius: 12px; cursor: pointer;
+  border: 1px solid rgba(255,255,255,0.1);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px;
+}
+.mg-cell.active {
+  background: linear-gradient(135deg, #4f8cff, #8b5cf6);
+  transform: scale(1.05); box-shadow: 0 0 20px rgba(139,92,246,0.6);
+}
+.mg-cell.hit { background: rgba(80,200,120,0.6); }
+#minigame-start {
+  background: linear-gradient(135deg, #4f8cff, #8b5cf6);
+  border: none; color: #fff; padding: 14px 28px;
+  border-radius: 12px; cursor: pointer; font-weight: 700;
+  font-size: 16px; margin-top: 16px; min-height: 50px;
+}
+
+.part-item {
+  background: rgba(255,255,255,0.05); padding: 14px 16px;
+  border-radius: 12px; margin-bottom: 10px;
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 12px; border: 1px solid rgba(255,255,255,0.08);
+  max-width: 700px; margin-left: auto; margin-right: auto;
+}
+.part-item h3 { font-size: 15px; margin-bottom: 2px; }
+.part-item p { font-size: 12px; color: #aaa; }
+.part-btn {
+  background: rgba(139,92,246,0.3);
+  border: 1px solid rgba(139,92,246,0.5);
+  color: #fff; padding: 8px 14px; border-radius: 10px;
+  cursor: pointer; font-weight: 600; font-size: 13px;
+  white-space: nowrap; min-height: 40px;
+}
+.part-btn.remove {
+  background: rgba(255,80,80,0.2);
+  border-color: rgba(255,80,80,0.4); color: #ff8080;
+}
+.part-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.float-coin {
+  position: fixed; pointer-events: none;
+  font-weight: 700; font-size: 18px;
+  color: #8be9a8; text-shadow: 0 2px 8px rgba(0,0,0,0.5);
+  z-index: 50; animation: floatUp 1s ease-out forwards;
+}
+@keyframes floatUp {
+  0% { opacity: 0; transform: translateY(0) scale(0.8); }
+  20% { opacity: 1; transform: translateY(-10px) scale(1.1); }
+  100% { opacity: 0; transform: translateY(-60px) scale(1); }
+}
+
+#toast {
+  position: fixed; top: 80px; left: 50%;
+  transform: translateX(-50%);
+  background: rgba(20,20,40,0.95);
+  padding: 12px 24px; border-radius: 12px;
+  border: 1px solid rgba(139,92,246,0.5);
+  font-size: 14px; font-weight: 600;
+  z-index: 60; opacity: 0; transition: opacity 0.3s;
+  pointer-events: none; backdrop-filter: blur(8px);
+}
+#toast.show { opacity: 1; }
+
+.modal {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 250; backdrop-filter: blur(4px); padding: 16px;
+}
+.modal.hidden { display: none; }
+.modal-content {
+  background: #1e1e3a; padding: 24px; border-radius: 16px;
+  width: 100%; max-width: 560px; max-height: 80vh;
+  overflow-y: auto; border: 1px solid rgba(255,255,255,0.1);
+}
+.modal-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 20px;
+}
+.modal-header h2 { font-size: 20px; }
+.btn-close {
+  background: none; border: none; color: #fff;
+  font-size: 24px; cursor: pointer; padding: 4px 8px;
+  border-radius: 8px; min-width: 44px; min-height: 44px;
+}
+.btn-close:hover { background: rgba(255,255,255,0.1); }
+  #cutscene {
+    position: fixed; inset: 0; z-index: 200;
+    background: linear-gradient(180deg, #1a1a3a 0%, #0d0d1a 100%);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 20px; text-align: center;
+  }
+  #cutscene.hidden { display: none; }
+  #cutscene-bed {
+    width: 260px; height: 140px; position: relative;
+    background: #2a2a4a; border-radius: 20px 20px 4px 4px;
+    border: 2px solid #3a3a6a;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+    margin-bottom: 30px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #cutscene-pillow {
+    position: absolute; top: 15px; left: 25px;
+    width: 80px; height: 50px; background: #ddddee;
+    border-radius: 12px; transform: rotate(-5deg);
+  }
+  #cutscene-blanket {
+    position: absolute; top: 45px; left: 15px;
+    right: 15px; bottom: 10px;
+    background: #4a4a8a; border-radius: 12px;
+  }
+  #cutscene-phone {
+    position: relative; z-index: 2;
+    width: 70px; height: 120px; background: #111;
+    border-radius: 12px; border: 2px solid #444;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    margin-left: 80px; margin-top: 20px;
+    box-shadow: 0 0 20px rgba(79,140,255,0.6);
+    animation: phoneGlow 2s infinite;
+  }
+  @keyframes phoneGlow {
+    0%,100% { box-shadow: 0 0 20px rgba(79,140,255,0.6); }
+    50% { box-shadow: 0 0 35px rgba(139,92,246,0.9); }
+  }
+  #cutscene-phone-screen {
+    width: 56px; height: 90px;
+    background: linear-gradient(135deg,#4f8cff,#8b5cf6);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px;
+  }
+  #cutscene-text {
+    font-size: 20px; font-weight: 600;
+    max-width: 400px; line-height: 1.5;
+    margin-bottom: 24px; min-height: 90px;
+    transition: opacity 0.4s;
+  }
+  #cutscene-text.fade { opacity: 0; }
+  #cutscene-btn {
+    background: linear-gradient(135deg, #4f8cff, #8b5cf6);
+    border: none; color: #fff; padding: 14px 40px;
+    border-radius: 14px; font-size: 17px; font-weight: 700;
+    cursor: pointer; min-height: 50px;
+  }
+  #cutscene-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  #cutscene-name-modal {
+    position: fixed; inset: 0; z-index: 260;
+    background: rgba(0,0,0,0.8); display: none;
+    align-items: center; justify-content: center; padding: 20px;
+  }
+  #cutscene-name-modal.show { display: flex; }
+  .name-modal-content {
+    background: #1e1e3a; padding: 28px 24px;
+    border-radius: 18px; max-width: 360px; width: 100%;
+    text-align: center; border: 1px solid rgba(255,255,255,0.1);
+  }
+  .name-modal-content h2 { font-size: 20px; margin-bottom: 16px; }
+  #game-name-input {
+    width: 100%; padding: 14px 16px; border-radius: 12px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.2);
+    color: #fff; font-size: 16px; margin-bottom: 16px;
+    font-family: inherit; text-align: center; min-height: 50px;
+  }
+  #game-name-confirm {
+    background: linear-gradient(135deg, #4f8cff, #8b5cf6);
+    border: none; color: #fff; padding: 14px 32px;
+    border-radius: 12px; font-size: 16px; font-weight: 700;
+    cursor: pointer; width: 100%; min-height: 50px;
+  }
+
+  #main-menu {
+    position: fixed; inset: 0; z-index: 300;
+    background: linear-gradient(180deg, #1a1a3a 0%, #0d0d1a 100%);
+    display: flex; align-items: center; justify-content: center;
+  }
+  #main-menu.hidden { display: none; }
+  .menu-box {
+    background: rgba(30,30,58,0.9);
+    padding: 36px 28px; border-radius: 20px;
+    border: 1px solid rgba(255,255,255,0.1);
+    text-align: center; max-width: 360px; width: 100%;
+    backdrop-filter: blur(10px);
+  }
+  .menu-box h1 {
+    font-size: 32px; margin-bottom: 8px;
+    background: linear-gradient(135deg,#4f8cff,#8b5cf6);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .menu-sub { font-size: 14px; color: #aaa; margin-bottom: 26px; }
+  .menu-btn {
+    display: block; width: 100%; margin-bottom: 12px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    color: #fff; padding: 14px; border-radius: 12px;
+    cursor: pointer; font-weight: 600; font-size: 16px;
+    font-family: inherit; min-height: 50px;
+  }
+  .menu-btn.primary {
+    background: linear-gradient(135deg,#4f8cff,#8b5cf6); border: none;
+  }
+  .menu-btn.small {
+    width: auto; padding: 8px 16px;
+    font-size: 14px; margin: 0; min-height: 40px;
+  }
+  .menu-btn.danger {
+    background: rgba(255,80,80,0.2);
+    color: #ff8080; border-color: rgba(255,80,80,0.4);
+  }
+  .menu-btn:active { transform: scale(0.98); }
+
+  .settings-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+  .settings-tab {
+    flex: 1; background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: #fff; padding: 10px; border-radius: 10px;
+    cursor: pointer; font-weight: 600; font-size: 14px;
+  }
+  .settings-tab.active { background: rgba(139,92,246,0.4); border-color: #8b5cf6; }
+  .setting-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    font-size: 15px;
+  }
+  .setting-row:last-child { border-bottom: none; }
+  #sens-range { width: 120px; }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="hud">
+  <div class="hud-item">💰 <span id="hud-money">0</span> ₽</div>
+  <div class="hud-item">🧠 ИИ ур. <span id="hud-ai-level">1</span></div>
+  <div class="hud-item">🎮 <span id="hud-fps">60</span> FPS</div>
+  <div class="hud-item" id="hud-location">🏠 Дом</div>
+</div>
+<div id="ai-progress-wrap">
+  <div id="ai-progress-label">Обучение ИИ: <span id="ai-progress-text">0%</span></div>
+  <div id="ai-progress-bar-bg"><div id="ai-progress-bar-fill"></div></div>
+</div>
+<div id="interact-hint"></div>
+<div id="joystick"><div id="joystick-knob"></div></div>
+<div id="toast"></div>
+<div id="pc-screen">
+  <div id="pc-topbar">
+    <h2>💻 Компьютер</h2>
+    <button class="pc-exit" id="pc-exit-btn">🚪 Встать</button>
+  </div>
+  <div id="pc-apps">
+    <button class="pc-app-btn active" data-app="internet">🌐 Интернет</button>
+    <button class="pc-app-btn" data-app="ai">🧠 ИИ</button>
+    <button class="pc-app-btn" data-app="shop">🛒 Магазин</button>
+    <button class="pc-app-btn" data-app="minigame">🎮 Обучение ИИ</button>
+    <button class="pc-app-btn" data-app="parts">🔧 Железо</button>
+  </div>
+  <div id="pc-content"></div>
+</div>
+<div id="cutscene">
+  <div id="cutscene-bed">
+    <div id="cutscene-pillow"></div>
+    <div id="cutscene-blanket"></div>
+    <div id="cutscene-phone"><div id="cutscene-phone-screen">💡</div></div>
+  </div>
+  <div id="cutscene-text">Ты лежишь на кровати, листаешь телефон...</div>
+  <button id="cutscene-btn">Далее</button>
+</div>
+<div id="cutscene-name-modal">
+  <div class="name-modal-content">
+    <h2>💡 Как назовём твою игру?</h2>
+    <input id="game-name-input" placeholder="Например: AI Tycoon" maxlength="30">
+    <button id="game-name-confirm">Создать игру</button>
+  </div>
+</div>
+<div id="main-menu">
+  <div class="menu-box">
+    <h1>AI Tycoon</h1>
+    <p class="menu-sub">3D-игра про школьника и его ИИ</p>
+    <button id="menu-play" class="menu-btn primary">▶ Играть</button>
+    <button id="menu-settings" class="menu-btn">⚙ Настройки</button>
+    <button id="menu-support" class="menu-btn">💬 Поддержка</button>
+  </div>
+</div>
+<div id="settings-modal" class="modal hidden">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>⚙ Настройки</h2>
+      <button class="btn-close" id="settings-close">✕</button>
+    </div>
+    <div class="settings-tabs">
+      <button class="settings-tab active" data-tab="graphics">Графика</button>
+      <button class="settings-tab" data-tab="controls">Управление</button>
+      <button class="settings-tab" data-tab="sound">Звук</button>
+    </div>
+    <div id="settings-content"></div>
+  </div>
+</div>
+<div id="support-modal" class="modal hidden">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>💬 Поддержка</h2>
+      <button class="btn-close" id="support-close">✕</button>
+    </div>
+    <p style="color:#bbb;line-height:1.6;margin-bottom:14px">Спасибо, что играешь! Если хочешь помочь проекту:</p>
+    <ul style="color:#bbb;line-height:1.8;margin-bottom:16px;padding-left:20px">
+      <li>Поставь ⭐ репозиторию на GitHub</li>
+      <li>Расскажи друзьям</li>
+      <li>Напиши отзыв/идею в комментариях</li>
+    </ul>
+    <p style="color:#8b5cf6;font-size:13px">Ссылка на игру: anall1z.github.io/ai-room-game/AI12.html</p>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+if (location.search.includes('debug')) {
+  const s = document.createElement('script');
+  s.src = 'https://cdn.jsdelivr.net/npm/eruda';
+  s.onload = () => eruda.init();
+  document.head.appendChild(s);
+}
+
+const Sound = {
+  ctx: null,
+  init() { if (!this.ctx) try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} },
+  beep(f, d=0.1, t='sine', v=0.15) {
+    if (!this.ctx) return;
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = t; o.frequency.value = f;
+    g.gain.setValueAtTime(v, this.ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + d);
+    o.connect(g); g.connect(this.ctx.destination);
+    o.start(); o.stop(this.ctx.currentTime + d);
+  },
+  click() { this.init(); this.beep(600, 0.06, 'square', 0.08); },
+  coin() { this.init(); this.beep(880, 0.08); setTimeout(() => this.beep(1320, 0.12), 70); },
+  buy() { this.init(); this.beep(440, 0.08, 'triangle'); setTimeout(() => this.beep(660, 0.12, 'triangle'), 80); },
+  order() { this.init(); this.beep(520, 0.1); setTimeout(() => this.beep(780, 0.15), 100); },
+  step() { this.init(); this.beep(180 + Math.random()*40, 0.04, 'sine', 0.04); },
+  levelUp() { this.init(); this.beep(523, 0.1); setTimeout(() => this.beep(659, 0.1), 100); setTimeout(() => this.beep(784, 0.2), 200); },
+};
+
+const SAVE_KEY = 'ai-tycoon-save-v12';
+const SCHEMA_VERSION = 12;
+const DEFAULT_STATE = {
+  schemaVersion: SCHEMA_VERSION,
+  money: 100,
+  aiLevel: 1,
+  aiProgress: 0,
+  pcTier: 1,
+  upgrades: { cpu: 0, ram: 0, gpu: 0, ssd: 0 },
+  installed: { cpu: true, ram: true, gpu: false, ssd: true },
+  orders: [],
+  gameName: 'AI Tycoon',
+  cutsceneDone: false,
+};
+function cloneDefault() {
+  return { ...DEFAULT_STATE, upgrades: { ...DEFAULT_STATE.upgrades },
+           installed: { ...DEFAULT_STATE.installed }, orders: [] };
+}
+function loadState() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return cloneDefault();
+    const parsed = JSON.parse(raw);
+    if (parsed.schemaVersion !== SCHEMA_VERSION) return cloneDefault();
+    return { ...cloneDefault(), ...parsed,
+             upgrades: { ...DEFAULT_STATE.upgrades, ...(parsed.upgrades || {}) },
+             installed: { ...DEFAULT_STATE.installed, ...(parsed.installed || {}) } };
+  } catch (e) { return cloneDefault(); }
+}
+function saveState() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+const BALANCE = {
+  aiMaxLevel: 10,
+  incomePerSec: (lvl) => 1 + lvl * 0.5,
+  trainSpeed: (s) => {
+    const pc = 1 + (s.pcTier - 1) * 0.5;
+    const u = s.upgrades;
+    let base = pc * (1 + u.cpu * 0.15) * (1 + u.gpu * 0.25) * (1 + u.ssd * 0.10);
+    if (!s.installed.cpu) base *= 0.7;
+    if (!s.installed.gpu) base *= 0.8;
+    if (!s.installed.ssd) base *= 0.85;
+    if (!s.installed.ram) base *= 0.8;
+    return base;
+  },
+};
+const SHOP_ITEMS = [
+  { id: 'cpu', name: 'Процессор', desc: 'Скорость обучения (+15%/ур.)', basePrice: 50, max: 5 },
+  { id: 'ram', name: 'Память RAM', desc: 'Больше задач одновременно', basePrice: 40, max: 5 },
+  { id: 'gpu', name: 'Видеокарта', desc: 'Ускоряет нейросети (+25%/ур.)', basePrice: 80, max: 5 },
+  { id: 'ssd', name: 'SSD-диск', desc: 'Быстрая загрузка (+10%/ур.)', basePrice: 30, max: 5 },
+];
+function priceOf(item) {
+  const level = state.upgrades[item.id] || 0;
+  return Math.floor(item.basePrice * Math.pow(1.6, level));
+}
+const PART_NAMES = { cpu: 'Процессор', ram: 'Память RAM', gpu: 'Видеокарта', ssd: 'SSD-диск' };
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setClearColor(0x2a3a5a);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x2a3a5a, 30, 80);
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 150);
+
+scene.add(new THREE.HemisphereLight(0xaaccff, 0x443322, 0.9));
+const sun = new THREE.DirectionalLight(0xffeedd, 1.6);
+sun.position.set(15, 25, 15);
+sun.castShadow = true;
+sun.shadow.mapSize.width = 1024;
+sun.shadow.mapSize.height = 1024;
+sun.shadow.camera.left = -20; sun.shadow.camera.right = 20;
+sun.shadow.camera.top = 20; sun.shadow.camera.bottom = -20;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0x8899ff, 0.4);
+fill.position.set(-10, 15, -10); scene.add(fill);
+
+const MAT = {
+  floor: new THREE.MeshLambertMaterial({ color: 0x8a6a4a }),
+  floorTile: new THREE.MeshLambertMaterial({ color: 0xa0a0b0 }),
+  wall: new THREE.MeshLambertMaterial({ color: 0xd0c0b0 }),
+  wallDark: new THREE.MeshLambertMaterial({ color: 0x9a8a7a }),
+  roof: new THREE.MeshLambertMaterial({ color: 0x5a3a2a }),
+  wood: new THREE.MeshLambertMaterial({ color: 0x8a5a2a }),
+  woodDark: new THREE.MeshLambertMaterial({ color: 0x5a3a1a }),
+  metal: new THREE.MeshLambertMaterial({ color: 0x667788 }),
+  white: new THREE.MeshLambertMaterial({ color: 0xf0f0f0 }),
+  black: new THREE.MeshLambertMaterial({ color: 0x222222 }),
+  blue: new THREE.MeshLambertMaterial({ color: 0x4466cc }),
+  green: new THREE.MeshLambertMaterial({ color: 0x55aa55 }),
+  fabric: new THREE.MeshLambertMaterial({ color: 0x7a6aaa }),
+  rug: new THREE.MeshLambertMaterial({ color: 0xcc5a7a }),
+  glass: new THREE.MeshBasicMaterial({ color: 0xaaddff, transparent: true, opacity: 0.6 }),
+  screen: new THREE.MeshBasicMaterial({ color: 0x4f8cff }),
+  grass: new THREE.MeshLambertMaterial({ color: 0x4a8a4a }),
+  road: new THREE.MeshLambertMaterial({ color: 0x444444 }),
+  door: new THREE.MeshLambertMaterial({ color: 0x7a3a1a }),
+};
+
+const WORLD = { houseMinX: -8, houseMaxX: 8, houseMinZ: -8, houseMaxZ: 4, doorX: -4, doorZ: 4 };
+const colliders = [];
+function addCollider(x, z, w, d) {
+  colliders.push({ minX: x - w/2, maxX: x + w/2, minZ: z - d/2, maxZ: z + d/2 });
+}
+
+function buildHouse() {
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 12), MAT.floor);
+  floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, -2);
+  floor.receiveShadow = true; scene.add(floor);
+
+  const kitchenFloor = new THREE.Mesh(new THREE.PlaneGeometry(8, 4), MAT.floorTile);
+  kitchenFloor.rotation.x = -Math.PI / 2; kitchenFloor.position.set(4, 0.01, -2);
+  scene.add(kitchenFloor);
+
+  const H = 3.5;
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(16, H, 0.2), MAT.wall);
+  backWall.position.set(0, H/2, -8); scene.add(backWall); addCollider(0, -8, 16, 0.4);
+  const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.2, H, 12), MAT.wall);
+  leftWall.position.set(-8, H/2, -2); scene.add(leftWall); addCollider(-8, -2, 0.4, 12);
+  const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.2, H, 12), MAT.wall);
+  rightWall.position.set(8, H/2, -2); scene.add(rightWall); addCollider(8, -2, 0.4, 12);
+
+  const frontLeft = new THREE.Mesh(new THREE.BoxGeometry(3.2, H, 0.2), MAT.wall);
+  frontLeft.position.set(-6.4, H/2, 4); scene.add(frontLeft); addCollider(-6.4, 4, 3.2, 0.4);
+  const frontRight = new THREE.Mesh(new THREE.BoxGeometry(11.2, H, 0.2), MAT.wall);
+  frontRight.position.set(2.4, H/2, 4); scene.add(frontRight); addCollider(2.4, 4, 11.2, 0.4);
+
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.8, 0.12), MAT.door);
+  door.position.set(WORLD.doorX, 1.4, WORLD.doorZ); scene.add(door);
+  const handle = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), MAT.metal);
+  handle.position.set(WORLD.doorX + 0.5, 1.3, WORLD.doorZ + 0.08); scene.add(handle);
+
+  const midWall3 = new THREE.Mesh(new THREE.BoxGeometry(0.2, H, 8), MAT.wallDark);
+  midWall3.position.set(0, H/2, -4); scene.add(midWall3); addCollider(0, -4, 0.4, 8);
+
+  const m1L = new THREE.Mesh(new THREE.BoxGeometry(3.2, H, 0.2), MAT.wallDark);
+  m1L.position.set(-6.4, H/2, 0); scene.add(m1L); addCollider(-6.4, 0, 3.2, 0.4);
+  const m1R = new THREE.Mesh(new THREE.BoxGeometry(3.2, H, 0.2), MAT.wallDark);
+  m1R.position.set(-1.6, H/2, 0); scene.add(m1R); addCollider(-1.6, 0, 3.2, 0.4);
+
+  const m2L = new THREE.Mesh(new THREE.BoxGeometry(3, H, 0.2), MAT.wallDark);
+  m2L.position.set(1.5, H/2, 0); scene.add(m2L); addCollider(1.5, 0, 3, 0.4);
+  const m2R = new THREE.Mesh(new THREE.BoxGeometry(3.8, H, 0.2), MAT.wallDark);
+  m2R.position.set(6.1, H/2, 0); scene.add(m2R); addCollider(6.1, 0, 3.8, 0.4);
+
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(16.5, 0.3, 12.5), MAT.roof);
+  roof.position.set(0, H + 0.15, -2); scene.add(roof);
+
+  [[-4, 2, -7.99, 'back'], [4, 2, -7.99, 'back'],
+   [-7.99, 2, -4, 'left'], [-7.99, 2, 2, 'left'],
+   [7.99, 2, -4, 'right'], [7.99, 2, 2, 'right']].forEach(([x, y, z, side]) => {
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.2), MAT.glass);
+    w.position.set(x, y, z);
+    if (side === 'left') w.rotation.y = Math.PI / 2;
+    if (side === 'right') w.rotation.y = -Math.PI / 2;
+    scene.add(w);
+  });
+
+  // Зеркало
+  const mirrorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.6, 1.0), MAT.woodDark);
+  mirrorFrame.position.set(-7.88, 1.6, -3); scene.add(mirrorFrame);
+  const mirrorGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.5),
+    new THREE.MeshBasicMaterial({ color: 0xaaccdd }));
+  mirrorGlass.rotation.y = Math.PI / 2;
+  mirrorGlass.position.set(-7.82, 1.6, -3); scene.add(mirrorGlass);
+
+  const bed = new THREE.Group(); bed.position.set(-6, 0, -6);
+  const bedFrame = new THREE.Mesh(new THREE.BoxGeometry(2, 0.4, 3), MAT.woodDark);
+  bedFrame.position.y = 0.2; bed.add(bedFrame);
+  const mattress = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.2, 2.8), MAT.fabric);
+  mattress.position.y = 0.5; bed.add(mattress);
+  const pillow = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.15, 0.6), MAT.white);
+  pillow.position.set(0, 0.65, -1.1); bed.add(pillow);
+  const blanket = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 1.8), MAT.blue);
+  blanket.position.set(0, 0.62, 0.5); bed.add(blanket);
+  scene.add(bed); addCollider(-6, -6, 2, 3);
+
+  const nightstand = new THREE.Group(); nightstand.position.set(-4.2, 0, -7.2);
+  const nsBody = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.7, 0.6), MAT.wood);
+  nsBody.position.y = 0.35; nightstand.add(nsBody);
+  const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.1, 8), MAT.metal);
+  lampBase.position.y = 0.75; nightstand.add(lampBase);
+  const lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.3, 8), MAT.white);
+  lampShade.position.y = 0.95; nightstand.add(lampShade);
+  const lampLight = new THREE.PointLight(0xffdd88, 2, 6);
+  lampLight.position.set(0, 1, 0); nightstand.add(lampLight);
+  scene.add(nightstand);
+
+  const wardrobe = new THREE.Mesh(new THREE.BoxGeometry(0.8, 2.5, 2), MAT.wood);
+  wardrobe.position.set(-0.6, 1.25, -6); scene.add(wardrobe); addCollider(-0.6, -6, 0.8, 2);
+  const desk2 = new THREE.Mesh(new THREE.BoxGeometry(2, 0.1, 0.8), MAT.wood);
+  desk2.position.set(-6, 0.8, -2); scene.add(desk2); addCollider(-6, -2, 2, 0.8);
+  const rug2 = new THREE.Mesh(new THREE.PlaneGeometry(3, 2), MAT.rug);
+  rug2.rotation.x = -Math.PI / 2; rug2.position.set(-4, 0.02, -3); scene.add(rug2);
+
+  const coatRack = new THREE.Group(); coatRack.position.set(-7.5, 0, 1);
+  const crPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2, 8), MAT.metal);
+  crPole.position.y = 1; coatRack.add(crPole);
+  const crBase = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 12), MAT.metal);
+  coatRack.add(crBase); scene.add(coatRack);
+  const doormat = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.8), MAT.rug);
+  doormat.rotation.x = -Math.PI / 2; doormat.position.set(-4, 0.02, 3.5); scene.add(doormat);
+
+  const fridge = new THREE.Group(); fridge.position.set(7.3, 0, -7.2);
+  const frBody = new THREE.Mesh(new THREE.BoxGeometry(0.7, 2, 0.7), MAT.white);
+  frBody.position.y = 1; fridge.add(frBody);
+  const frHandle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.3, 0.05), MAT.metal);
+  frHandle.position.set(-0.35, 1.5, 0.3); fridge.add(frHandle);
+  scene.add(fridge); addCollider(7.3, -7.2, 0.7, 0.7);
+
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(4, 0.9, 0.7), MAT.wood);
+  counter.position.set(4, 0.45, -7.5); scene.add(counter); addCollider(4, -7.5, 4, 0.7);
+  const counterTop = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.1, 0.8), MAT.white);
+  counterTop.position.set(4, 0.95, -7.5); scene.add(counterTop);
+  const sink = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.1, 0.5), MAT.metal);
+  sink.position.set(2.5, 0.92, -7.5); scene.add(sink);
+  const stove = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.05, 0.6), MAT.black);
+  stove.position.set(5, 0.96, -7.5); scene.add(stove);
+  const faucet = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.4, 6), MAT.metal);
+  faucet.position.set(2.5, 1.15, -7.7); scene.add(faucet);
+
+  const table = new THREE.Group(); table.position.set(4, 0, -3);
+  const tableTop = new THREE.Mesh(new THREE.BoxGeometry(2, 0.1, 1.2), MAT.wood);
+  tableTop.position.y = 0.8; table.add(tableTop);
+  [[-0.8,-0.4],[0.8,-0.4],[-0.8,0.4],[0.8,0.4]].forEach(([x,z]) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.8, 0.1), MAT.woodDark);
+    leg.position.set(x, 0.4, z); table.add(leg);
+  });
+  scene.add(table); addCollider(4, -3, 2, 1.2);
+
+  [[2.5, -3], [5.5, -3]].forEach(([x, z]) => {
+    const chair = new THREE.Group(); chair.position.set(x, 0, z);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.5), MAT.woodDark);
+    seat.position.y = 0.45; chair.add(seat);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.1), MAT.woodDark);
+    back.position.set(0, 0.75, -0.2); chair.add(back);
+    [[-0.2,-0.2],[0.2,-0.2],[-0.2,0.2],[0.2,0.2]].forEach(([lx,lz]) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.45, 0.08), MAT.woodDark);
+      leg.position.set(lx, 0.225, lz); chair.add(leg);
+    });
+    scene.add(chair);
+  });
+
+  const sofa = new THREE.Group(); sofa.position.set(6, 0, 2);
+  const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.5, 1), MAT.fabric);
+  sofaBase.position.y = 0.25; sofa.add(sofaBase);
+  const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.8, 0.3), MAT.fabric);
+  sofaBack.position.set(0, 0.7, -0.35); sofa.add(sofaBack);
+  const sofaArm1 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.6, 1), MAT.fabric);
+  sofaArm1.position.set(-1.25, 0.3, 0); sofa.add(sofaArm1);
+  const sofaArm2 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.6, 1), MAT.fabric);
+  sofaArm2.position.set(1.25, 0.3, 0); sofa.add(sofaArm2);
+  scene.add(sofa); addCollider(6, 2, 2.5, 1);
+
+  const coffeeTable = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.8), MAT.wood);
+  coffeeTable.position.set(6, 0.4, 0.5); scene.add(coffeeTable);
+  [[-0.6,-0.3],[0.6,-0.3],[-0.6,0.3],[0.6,0.3]].forEach(([x,z]) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.4, 0.08), MAT.woodDark);
+    leg.position.set(6+x, 0.2, 0.5+z); scene.add(leg);
+  });
+  addCollider(6, 0.5, 1.5, 0.8);
+
+  const tvStand = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.5, 0.5), MAT.woodDark);
+  tvStand.position.set(1, 0.25, 3.5); scene.add(tvStand);
+  const tv = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.08), MAT.black);
+  tv.position.set(1, 1.0, 3.4); scene.add(tv);
+  const tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.7), MAT.screen);
+  tvScreen.position.set(1, 1.0, 3.45); tvScreen.rotation.y = Math.PI; scene.add(tvScreen);
+
+  const rug3 = new THREE.Mesh(new THREE.PlaneGeometry(3, 2), MAT.rug);
+  rug3.rotation.x = -Math.PI / 2; rug3.position.set(5, 0.02, 1); scene.add(rug3);
+}
+let pcGroup;
+function buildPC() {
+  const group = new THREE.Group(); group.position.set(-2, 0, -5);
+  const deskTop = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.1, 1.2), MAT.wood);
+  deskTop.position.y = 0.9; deskTop.castShadow = true; group.add(deskTop);
+  [[-1.1,-0.5],[1.1,-0.5],[-1.1,0.5],[1.1,0.5]].forEach(([x,z]) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.9, 0.1), MAT.woodDark);
+    leg.position.set(x, 0.45, z); group.add(leg);
+  });
+  const monitor = new THREE.Group(); monitor.position.set(0, 1.4, -0.35);
+  const screenMat = new THREE.MeshBasicMaterial({ color: 0x4f8cff });
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.8), screenMat);
+  screen.position.z = 0.06; monitor.add(screen);
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.92, 0.08), MAT.black);
+  monitor.add(frame);
+  const standNeck = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.35, 0.12), MAT.black);
+  standNeck.position.set(0, -0.55, 0); monitor.add(standNeck);
+  const standBase = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.3), MAT.black);
+  standBase.position.set(0, -0.73, 0.05); monitor.add(standBase);
+  group.add(monitor);
+
+  const caseGroup = new THREE.Group(); caseGroup.position.set(1.0, 1.45, 0);
+  const caseMat = new THREE.MeshLambertMaterial({ color: 0x2a2a3a });
+  const caseBody = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.05, 1.05), caseMat);
+  caseBody.castShadow = true; caseGroup.add(caseBody);
+  const glassMat = new THREE.MeshBasicMaterial({ color: 0x88ccff, transparent: true, opacity: 0.25 });
+  const sideGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), glassMat);
+  sideGlass.rotation.y = -Math.PI / 2; sideGlass.position.set(-0.281, 0, 0); caseGroup.add(sideGlass);
+
+  const partsGroup = new THREE.Group(); partsGroup.position.set(-0.15, 0, 0);
+  const mobo = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.85, 0.85),
+    new THREE.MeshLambertMaterial({ color: 0x1f4a1f }));
+  mobo.position.set(0, -0.05, 0); partsGroup.add(mobo);
+
+  const cpuCooler = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, 0.18),
+    new THREE.MeshLambertMaterial({ color: 0x888899 }));
+  cpuCooler.position.set(0.08, 0.15, -0.1); partsGroup.add(cpuCooler);
+
+  const gpuCard = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.55),
+    new THREE.MeshLambertMaterial({ color: 0xaa33aa }));
+  gpuCard.position.set(0.1, -0.1, 0.05); partsGroup.add(gpuCard);
+  const gpuFan = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 12),
+    new THREE.MeshLambertMaterial({ color: 0x222222 }));
+  gpuFan.rotation.z = Math.PI / 2; gpuFan.position.set(0.15, -0.1, -0.05); partsGroup.add(gpuFan);
+
+  for (let i = 0; i < 2; i++) {
+    const ramStick = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.32, 0.05),
+      new THREE.MeshLambertMaterial({ color: 0x33cc55 }));
+    ramStick.position.set(0.08, 0.2, 0.15 + i * 0.08); partsGroup.add(ramStick);
+  }
+  const ssd = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, 0.2),
+    new THREE.MeshLambertMaterial({ color: 0x3355cc }));
+  ssd.position.set(0.08, -0.3, -0.25); partsGroup.add(ssd);
+  caseGroup.add(partsGroup);
+
+  const rgbStrip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.9, 0.05),
+    new THREE.MeshBasicMaterial({ color: 0xff4488 }));
+  rgbStrip.position.set(0.28, 0, -0.45); rgbStrip.visible = false; caseGroup.add(rgbStrip);
+  group.add(caseGroup);
+
+  const kb = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.05, 0.3), MAT.black);
+  kb.position.set(0, 1.0, 0.4); kb.castShadow = true; group.add(kb);
+  const mouse = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.2), MAT.black);
+  mouse.position.set(0.75, 1.0, 0.45); group.add(mouse);
+  const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.2, 12), MAT.white);
+  mug.position.set(-1.0, 1.1, 0.3); group.add(mug);
+
+  scene.add(group); addCollider(-2, -5, 2.5, 1.2);
+  return { group, screenMat, caseMat, rgbStrip, partsGroup, cpuCooler, gpuCard, gpuFan, ssd };
+}
+
+function applyPcTier(tier) {
+  const colors = { 1: 0x2a2a3a, 2: 0x34344a, 3: 0x2f3f55, 4: 0x224466, 5: 0x1a1a2e };
+  pcGroup.caseMat.color.setHex(colors[tier] || 0x2a2a3a);
+  if (pcGroup.rgbStrip) {
+    pcGroup.rgbStrip.visible = tier >= 4;
+    pcGroup.rgbStrip.material.color.setHex(tier >= 5 ? 0x44ff88 : 0xff4488);
+  }
+}
+
+function buildStreet() {
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(50, 40), MAT.grass);
+  grass.rotation.x = -Math.PI / 2; grass.position.set(0, -0.01, 18);
+  grass.receiveShadow = true; scene.add(grass);
+  const path = new THREE.Mesh(new THREE.PlaneGeometry(2, 8), MAT.floorTile);
+  path.rotation.x = -Math.PI / 2; path.position.set(WORLD.doorX, 0.01, 9); scene.add(path);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(50, 6), MAT.road);
+  road.rotation.x = -Math.PI / 2; road.position.set(0, 0.005, 20); scene.add(road);
+  for (let x = -18; x < 18; x += 3) {
+    const dash = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.2), MAT.white);
+    dash.rotation.x = -Math.PI / 2; dash.position.set(x, 0.01, 20); scene.add(dash);
+  }
+  for (let x = -12; x <= 12; x += 2) {
+    if (Math.abs(x - WORLD.doorX) < 1.5) continue;
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.2, 0.15), MAT.woodDark);
+    post.position.set(x, 0.6, 4.5); scene.add(post);
+  }
+  for (let z = 5; z <= 17; z += 2) {
+    const postL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.2, 0.15), MAT.woodDark);
+    postL.position.set(-12, 0.6, z); scene.add(postL);
+    const postR = postL.clone(); postR.position.x = 12; scene.add(postR);
+  }
+  [[-14, 8], [14, 8], [-14, 14], [14, 14], [15, 10], [-15, 16]].forEach(([x, z]) => {
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 3, 8), MAT.woodDark);
+    trunk.position.set(x, 1.5, z); trunk.castShadow = true; scene.add(trunk);
+    const crown = new THREE.Mesh(new THREE.ConeGeometry(1.5, 3, 8), MAT.green);
+    crown.position.set(x, 4, z); crown.castShadow = true; scene.add(crown);
+    const crown2 = new THREE.Mesh(new THREE.ConeGeometry(1.2, 2, 8), MAT.green);
+    crown2.position.set(x, 5.5, z); scene.add(crown2);
+    addCollider(x, z, 0.8, 0.8);
+  });
+  [[-8, 6], [8, 6], [-8, 16], [8, 16]].forEach(([x, z]) => {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 4, 8), MAT.metal);
+    pole.position.set(x, 2, z); scene.add(pole);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffddaa }));
+    lamp.position.set(x, 4.1, z); scene.add(lamp);
+    const light = new THREE.PointLight(0xffddaa, 2, 8);
+    light.position.set(x, 4, z); scene.add(light);
+  });
+}
+buildHouse();
+pcGroup = buildPC();
+buildStreet();
+
+const player = { pos: new THREE.Vector3(-4, 0, -3), yaw: Math.PI, pitch: 0 };
+const EYE_HEIGHT = 1.6;
+const MOVE_SPEED = 3.2;
+
+// Рука игрока
+const hand = new THREE.Group();
+scene.add(hand);
+const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.16,0.16,0.45), new THREE.MeshLambertMaterial({color:0x2f6f9f}));
+sleeve.position.set(0,0,-0.2); hand.add(sleeve);
+const palm = new THREE.Mesh(new THREE.BoxGeometry(0.14,0.12,0.16), new THREE.MeshLambertMaterial({color:0xffddaa}));
+palm.position.set(0,0,0.08); hand.add(palm);
+for (let i=-1;i<=1;i++){
+  const f = new THREE.Mesh(new THREE.BoxGeometry(0.035,0.035,0.12), new THREE.MeshLambertMaterial({color:0xffddaa}));
+  f.position.set(i*0.045,0,0.2); hand.add(f);
+}
+const HAND_REST = new THREE.Vector3(0.28,-0.22,-0.55);
+const HAND_ACTION = new THREE.Vector3(0.16,-0.10,-0.42);
+hand.position.copy(HAND_REST);
+let handPulse = 0;
+function playHandAction(){ handPulse = 1; }
+
+const keys = {};
+document.addEventListener('keydown', e => keys[e.code] = true);
+document.addEventListener('keyup', e => keys[e.code] = false);
+
+let sensitivity = 1;
+document.addEventListener('mousemove', e => {
+  if (document.pointerLockElement !== canvas) return;
+  player.yaw -= e.movementX*0.002*sensitivity;
+  player.pitch -= e.movementY*0.002*sensitivity;
+  player.pitch = Math.max(-1.2, Math.min(1.2, player.pitch));
+});
+canvas.addEventListener('click', () => {
+  if (state.mode === 'room' && !('ontouchstart' in window)) canvas.requestPointerLock();
+});
+
+const joystickEl = document.getElementById('joystick');
+const joystickKnob = document.getElementById('joystick-knob');
+let joyVector = { x:0, y:0 }, joyActive = false, joyId = null, joyCenter = {x:0,y:0};
+const isTouch = 'ontouchstart' in window;
+if (isTouch) joystickEl.style.display = 'block';
+
+if (isTouch) {
+  const rect = joystickEl.getBoundingClientRect();
+  joyCenter = { x: rect.left+rect.width/2, y: rect.top+rect.height/2 };
+  joystickEl.addEventListener('touchstart', e => {
+    e.preventDefault(); const t = e.changedTouches[0];
+    joyActive = true; joyId = t.identifier; updateJoy(t);
+  }, {passive:false});
+  joystickEl.addEventListener('touchmove', e => {
+    for (const t of e.changedTouches) if (t.identifier === joyId) updateJoy(t);
+  }, {passive:true});
+  joystickEl.addEventListener('touchend', e => {
+    for (const t of e.changedTouches) if (t.identifier === joyId) {
+      joyActive = false; joyId = null; joyVector = {x:0,y:0};
+      joystickKnob.style.transform = 'translate(0,0)';
+    }
+  });
+}
+function updateJoy(t){
+  const dx = t.clientX-joyCenter.x, dy = t.clientY-joyCenter.y;
+  const dist = Math.min(50, Math.hypot(dx,dy));
+  const angle = Math.atan2(dy,dx);
+  const nx = Math.cos(angle)*dist, ny = Math.sin(angle)*dist;
+  joystickKnob.style.transform = `translate(${nx}px, ${ny}px)`;
+  joyVector = { x: nx/50, y: ny/50 };
+}
+
+let touchLookId = null, lastTouchX = 0, lastTouchY = 0;
+canvas.addEventListener('touchstart', e => {
+  if (state.mode !== 'room') return;
+  for (const t of e.changedTouches) {
+    if (t.clientX > window.innerWidth*0.4 && touchLookId === null) {
+      touchLookId = t.identifier; lastTouchX = t.clientX; lastTouchY = t.clientY; break;
+    }
+  }
+}, {passive:true});
+canvas.addEventListener('touchmove', e => {
+  if (touchLookId === null || state.mode !== 'room') return;
+  for (const t of e.changedTouches) if (t.identifier === touchLookId) {
+    const dx = t.clientX-lastTouchX, dy = t.clientY-lastTouchY;
+    lastTouchX = t.clientX; lastTouchY = t.clientY;
+    player.yaw -= dx*0.005; player.pitch -= dy*0.005;
+    player.pitch = Math.max(-1.2, Math.min(1.2, player.pitch));
+  }
+}, {passive:true});
+canvas.addEventListener('touchend', e => {
+  for (const t of e.changedTouches) if (t.identifier === touchLookId) touchLookId = null;
+}, {passive:true});
+
+const ORDER_ITEMS = [
+  { name: 'Пицца 🍕', price: 15 }, { name: 'Бургер 🍔', price: 12 },
+  { name: 'Кофе ☕', price: 8 }, { name: 'Книга 📚', price: 10 },
+  { name: 'Наушники 🎧', price: 20 }, { name: 'Футболка 👕', price: 14 },
+];
+function spawnOrder() {
+  if (state.orders.length >= 3) { showToast('📦 Слишком много заказов!'); return; }
+  const item = ORDER_ITEMS[Math.floor(Math.random() * ORDER_ITEMS.length)];
+  const x = WORLD.doorX + (Math.random()-0.5)*4, z = 6 + Math.random()*2;
+  const order = { id: Date.now()+Math.random(), name: item.name, price: item.price, x, z };
+  state.orders.push(order);
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.6,0.6,0.6), MAT.wood);
+  box.position.set(x,0.3,z); box.castShadow = true; scene.add(box); order.mesh = box;
+  const marker = new THREE.Mesh(new THREE.ConeGeometry(0.2,0.4,4),
+    new THREE.MeshBasicMaterial({color:0xffdd44}));
+  marker.position.set(x,1.5,z); marker.rotation.x = Math.PI;
+  scene.add(marker); order.marker = marker;
+  Sound.order();
+  showToast(`📦 Новый заказ: ${order.name} (${order.price} ₽)`);
+  saveState();
+}
+function updateOrders() {
+  for (const o of state.orders) {
+    if (o.marker && o.marker.rotation) {
+      o.marker.rotation.y += 0.03;
+      o.marker.position.y = 1.5 + Math.sin(performance.now()*0.003)*0.1;
+    }
+  }
+}
+function collectOrder(order) {
+  state.money += order.price;
+  state.orders = state.orders.filter(o => o.id !== order.id);
+  if (order.mesh) scene.remove(order.mesh);
+  if (order.marker) scene.remove(order.marker);
+  updateHUD(); Sound.coin();
+  showToast(`✅ Доставлено: ${order.name} +${order.price} ₽`);
+  spawnFloatCoin(order.price, window.innerWidth/2, window.innerHeight/2);
+  saveState();
+}
+
+const interactables = [
+  { id:'pc', pos:new THREE.Vector3(-2,0,-4.5), radius:2.0, label:'💻 Сесть за ПК' },
+  { id:'bed', pos:new THREE.Vector3(-6,0,-5), radius:2.0, label:'🛏 Полежать' },
+  { id:'fridge', pos:new THREE.Vector3(7.3,0,-7.2), radius:1.5, label:'🧊 Холодильник' },
+  { id:'tv', pos:new THREE.Vector3(1,0,3.5), radius:2.0, label:'📺 Включить ТВ' },
+  { id:'mirror', pos:new THREE.Vector3(-7.8,0,-3), radius:1.6, label:'🪞 Посмотреть в зеркало' },
+];
+const hintEl = document.getElementById('interact-hint');
+
+function findNearest() {
+  let best = null, bestD = Infinity;
+  for (const o of state.orders) {
+    const d = Math.hypot(player.pos.x-o.x, player.pos.z-o.z);
+    if (d < 1.5 && d < bestD) {
+      best = { id:'order', label:`📦 Забрать: ${o.name} (+${o.price} ₽)`, order:o }; bestD = d;
+    }
+  }
+  for (const it of interactables) {
+    const d = Math.hypot(player.pos.x-it.pos.x, player.pos.z-it.pos.z);
+    if (d < it.radius && d < bestD) { best = it; bestD = d; }
+  }
+  const doorDist = Math.hypot(player.pos.x-WORLD.doorX, player.pos.z-WORLD.doorZ);
+  if (doorDist < 1.6) {
+    const inside = player.pos.z < WORLD.doorZ;
+    const label = inside ? '🚪 Выйти на улицу' : '🏠 Войти в дом';
+    if (doorDist < bestD) { best = { id:'door', label }; bestD = doorDist; }
+  }
+  return best;
+}
+
+function doInteract(it) {
+  if (!it) return;
+  Sound.click();
+  playHandAction();
+  if (it.id === 'order') { collectOrder(it.order); return; }
+  if (it.id === 'pc') enterPC();
+  else if (it.id === 'bed') showToast('😴 Полежал. Отдохнул.');
+  else if (it.id === 'mirror') showToast('🪞 Отражение. Ты выглядишь бодро.');
+  else if (it.id === 'fridge') {
+    if (Math.random() < 0.3) { state.money += 5; updateHUD(); Sound.coin(); showToast('🥪 Бутерброд! +5 ₽'); }
+    else showToast('🧊 Холодильник пуст...');
+  }
+  else if (it.id === 'tv') showToast('📺 По ТВ — новости про ИИ');
+  else if (it.id === 'door') {
+    const inside = player.pos.z < WORLD.doorZ;
+    if (inside) { player.pos.set(WORLD.doorX,0,5.5); player.yaw = Math.PI; showToast('🚶 Вышел на улицу'); }
+    else { player.pos.set(WORLD.doorX,0,2.5); player.yaw = 0; showToast('🏠 Вошёл в дом'); }
+    Sound.step();
+  }
+}
+document.addEventListener('keydown', e => {
+  if (e.code === 'KeyE' && state.mode === 'room') { const it = findNearest(); if (it) doInteract(it); }
+});
+hintEl.addEventListener('click', () => { const it = findNearest(); if (it) doInteract(it); });
+const pcScreen = document.getElementById('pc-screen');
+const pcContent = document.getElementById('pc-content');
+function enterPC() {
+  state.mode = 'pc'; document.exitPointerLock?.();
+  pcScreen.classList.add('show'); switchApp('internet');
+  hintEl.classList.remove('show'); Sound.click();
+}
+function exitPC() { state.mode = 'room'; pcScreen.classList.remove('show'); Sound.click(); }
+document.getElementById('pc-exit-btn').addEventListener('click', exitPC);
+document.querySelectorAll('.pc-app-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.pc-app-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active'); switchApp(btn.dataset.app); Sound.click();
+  });
+});
+function switchApp(app) {
+  if (app === 'internet') renderInternet();
+  else if (app === 'ai') renderAIChat();
+  else if (app === 'shop') renderShop();
+  else if (app === 'minigame') renderTrainingMinigame();
+  else if (app === 'parts') renderParts();
+}
+
+const NET_PAGES = {
+  news: { title: '📰 Новости', posts: [
+    { emoji: '🤖', title: 'ИИ научился играть в шахматы', text: 'Учёные создали нейросеть, которая обыгрывает гроссмейстеров.' },
+    { emoji: '🏠', title: 'Умные дома будущего', text: 'Новые дома сами включают свет, когда ты входишь.' },
+    { emoji: '📦', title: 'Доставка дронами', text: 'Заказы теперь привозят прямо к двери.' },
+  ]},
+  memes: { title: '😂 Мемы', posts: [
+    { emoji: '🤔', title: 'Когда ИИ тупит', text: 'Ты: «Напиши сочинение». ИИ: «Я не понимаю».' },
+    { emoji: '💻', title: 'Апгрейд', text: 'Купил видюху — ИИ стал умнее.' },
+  ]},
+  forum: { title: '💬 Форум', posts: [
+    { emoji: '💡', title: 'Как обучить ИИ?', text: 'Лови вспышки в мини-игре или жми «Обучить +15%».' },
+    { emoji: '🔧', title: 'Железо', text: 'CPU +15%, GPU +25%, SSD +10%.' },
+  ]},
+  delivery: { title: '📦 Доставка', html: `<h3>Доставка</h3>
+    <p>Заказы у входа. Забери коробку — получи монеты.</p>
+    <button onclick="window.spawnOrderFromUI()" style="background:linear-gradient(135deg,#4f8cff,#8b5cf6);border:none;color:#fff;padding:12px 24px;border-radius:10px;cursor:pointer;font-weight:600;font-size:15px;margin-top:12px">📦 Заказать</button>` },
+};
+function renderInternet() {
+  pcContent.innerHTML = `<div class="app-title">🌐 Интернет</div><div class="net-tabs" id="net-tabs"></div><div id="net-page"></div>`;
+  const tabs = document.getElementById('net-tabs');
+  Object.keys(NET_PAGES).forEach((key,i) => {
+    const b = document.createElement('button');
+    b.className = 'net-tab' + (i === 0 ? ' active' : '');
+    b.textContent = NET_PAGES[key].title;
+    b.onclick = () => {
+      document.querySelectorAll('.net-tab').forEach(x => x.classList.remove('active'));
+      b.classList.add('active'); renderNetPage(key); Sound.click();
+    };
+    tabs.appendChild(b);
+  });
+  renderNetPage('news');
+}
+function renderNetPage(key) {
+  const page = NET_PAGES[key], container = document.getElementById('net-page');
+  if (page.html) { container.innerHTML = page.html; return; }
+  container.innerHTML = '';
+  page.posts.forEach(p => {
+    const post = document.createElement('div'); post.className = 'feed-post';
+    post.innerHTML = `<div class="feed-img">${p.emoji}</div><div class="feed-body"><h3>${p.title}</h3><p>${p.text}</p></div>`;
+    container.appendChild(post);
+  });
+}
+
+let chatHistory = [];
+function renderAIChat() {
+  pcContent.innerHTML = `<div class="app-title">🧠 Твой ИИ (ур. ${state.aiLevel})</div>
+    <div id="ai-chat"></div>
+    <div id="ai-chat-input-row"><input id="ai-chat-input" placeholder="Напиши сообщение..." maxlength="200"><button id="ai-chat-send">Отправить</button></div>`;
+  const chat = document.getElementById('ai-chat');
+  const render = () => {
+    chat.innerHTML = '';
+    chatHistory.forEach(m => {
+      const div = document.createElement('div'); div.className = 'chat-msg ' + m.who; div.textContent = m.text; chat.appendChild(div);
+    });
+  };
+  if (chatHistory.length === 0) chatHistory.push({ who:'ai', text: getAIResponse('привет') });
+  render();
+  const send = () => {
+    const input = document.getElementById('ai-chat-input');
+    const text = input.value.trim(); if (!text) return;
+    chatHistory.push({ who:'user', text });
+    chatHistory.push({ who:'ai', text: getAIResponse(text) });
+    input.value = ''; render(); Sound.click();
+  };
+  document.getElementById('ai-chat-send').onclick = send;
+  document.getElementById('ai-chat-input').addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+}
+function getAIResponse(text) {
+  const lvl = state.aiLevel, t = text.toLowerCase(), name = state.gameName || 'AI Tycoon';
+  if (lvl < 3) return t.includes('привет') ? 'Пр... вет. Я... ещё учусь...' : 'Я не по... нимаю.';
+  if (lvl < 6) return t.includes('привет') ? 'Привет! Я ИИ уровня ' + lvl + '.' : 'Интересный вопрос.';
+  if (lvl < 9) return t.includes('привет') ? 'Приветствую! Я уровня ' + lvl + '.' : 'Хороший вопрос. Думаю...';
+  return t.includes('привет') ? 'Здравствуй! Я почти разум.' : 'Глубокий вопрос. Ответ: ' + text.slice(0, 40) + '...';
+}
+
+function renderShop() {
+  pcContent.innerHTML = `<div class="app-title">🛒 Магазин</div><div id="shop-list"></div>`;
+  const list = document.getElementById('shop-list');
+  SHOP_ITEMS.forEach(item => {
+    const level = state.upgrades[item.id] || 0, maxed = level >= item.max, price = priceOf(item);
+    const row = document.createElement('div'); row.className = 'shop-item';
+    row.innerHTML = `<div class="shop-item-info"><h3>${item.name} <span style="color:#8b5cf6">ур. ${level}/${item.max}</span></h3><p>${item.desc}</p></div>`;
+    const btn = document.createElement('button');
+    btn.className = 'shop-buy-btn' + (maxed ? ' owned' : '');
+    btn.textContent = maxed ? 'Куплено' : `Купить — ${price} ₽`;
+    btn.disabled = maxed || state.money < price;
+    if (!maxed) btn.onclick = () => {
+      if (state.money >= price) {
+        state.money -= price; state.upgrades[item.id] = (state.upgrades[item.id] || 0) + 1;
+        const total = Object.values(state.upgrades).reduce((a,b) => a+b, 0);
+        const newTier = Math.min(5, 1 + Math.floor(total/3));
+        if (newTier > state.pcTier) { state.pcTier = newTier; applyPcTier(newTier); }
+        saveState(); renderShop(); updateHUD(); Sound.buy(); showToast(`✅ ${item.name}`);
+      }
+    };
+    row.appendChild(btn); list.appendChild(row);
+  });
+}
+
+function renderParts() {
+  pcContent.innerHTML = `<div class="app-title">🔧 Железо ПК</div><div id="parts-list"></div>`;
+  const list = document.getElementById('parts-list');
+  ['cpu','ram','gpu','ssd'].forEach(id => {
+    const on = state.installed[id], level = state.upgrades[id] || 0;
+    const row = document.createElement('div'); row.className = 'part-item';
+    row.innerHTML = `<div><h3>${PART_NAMES[id]} ${on ? '✅' : '❌'}</h3><p>Уровень: ${level}/5. ${on ? 'Установлено' : 'Снято'}</p></div>`;
+    const btn = document.createElement('button');
+    btn.className = 'part-btn' + (on ? ' remove' : '');
+    btn.textContent = on ? 'Снять' : 'Поставить';
+    btn.disabled = !on && level === 0;
+    btn.onclick = () => {
+      state.installed[id] = !state.installed[id]; saveState(); renderParts(); Sound.click();
+      showToast(`${PART_NAMES[id]} ${state.installed[id] ? 'установлен' : 'снят'}`);
+    };
+    row.appendChild(btn); list.appendChild(row);
+  });
+}
+
+let mgState = null;
+function renderTrainingMinigame() {
+  const maxed = state.aiLevel >= BALANCE.aiMaxLevel, pct = Math.floor(state.aiProgress * 100);
+  pcContent.innerHTML = `<div id="minigame-wrap">
+    <div class="app-title">🎮 Обучение ИИ — ур. ${state.aiLevel}/${BALANCE.aiMaxLevel}</div>
+    <div id="minigame-info">${maxed ? '🏆 Максимум!' : `Прогресс: ${pct}%. Лови вспышки — +4%`}</div>
+    <div id="minigame-grid"></div>
+    ${maxed ? '' : `<button id="minigame-start" style="margin-top:12px">▶ Начать</button>
+    <button id="minigame-auto" style="margin-top:12px;margin-left:8px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:14px 24px;border-radius:12px;font-weight:700;font-size:16px;cursor:pointer;min-height:50px">⏩ Обучить (+15%)</button>`}
+  </div>`;
+  const grid = document.getElementById('minigame-grid');
+  for (let i = 0; i < 16; i++) {
+    const cell = document.createElement('div'); cell.className = 'mg-cell';
+    cell.onclick = () => onCellClick(cell); grid.appendChild(cell);
+  }
+  if (!maxed) {
+    document.getElementById('minigame-start').onclick = startMinigame;
+    document.getElementById('minigame-auto').onclick = () => { addAIProgress(15); renderTrainingMinigame(); Sound.coin(); };
+  }
+  mgState = { active:false, activeCell:null, timer:null };
+}
+function addAIProgress(percent) {
+  if (state.aiLevel >= BALANCE.aiMaxLevel) return;
+  state.aiProgress += percent/100;
+  if (state.aiProgress >= 1) {
+    state.aiProgress = 0; state.aiLevel = Math.min(BALANCE.aiMaxLevel, state.aiLevel+1);
+    Sound.levelUp(); showToast(`🧠 ИИ уровень ${state.aiLevel}!`);
+  }
+  updateHUD(); updateAIProgressUI(); saveState();
+}
+function updateAIProgressUI() {
+  const wrap = document.getElementById('ai-progress-wrap');
+  if (state.aiLevel >= BALANCE.aiMaxLevel) { wrap.classList.remove('show'); return; }
+  wrap.classList.add('show');
+  const pct = Math.floor(state.aiProgress * 100);
+  document.getElementById('ai-progress-text').textContent = `${pct}%`;
+  document.getElementById('ai-progress-bar-fill').style.width = `${pct}%`;
+}
+function startMinigame() {
+  if (mgState.timer) clearInterval(mgState.timer);
+  mgState.active = true;
+  document.getElementById('minigame-start').textContent = '⏹ Стоп';
+  document.getElementById('minigame-start').onclick = stopMinigame;
+  nextFlash();
+  mgState.timer = setInterval(() => { if (mgState.active) nextFlash(); }, 800);
+  Sound.click();
+}
+function stopMinigame() {
+  mgState.active = false;
+  if (mgState.timer) clearInterval(mgState.timer);
+  if (mgState.activeCell) mgState.activeCell.classList.remove('active');
+  mgState.activeCell = null;
+  const btn = document.getElementById('minigame-start');
+  if (btn) { btn.textContent = '▶ Начать'; btn.onclick = startMinigame; }
+  Sound.click();
+}
+function nextFlash() {
+  if (mgState.activeCell) mgState.activeCell.classList.remove('active');
+  const cells = document.querySelectorAll('.mg-cell');
+  const cell = cells[Math.floor(Math.random()*cells.length)];
+  cell.classList.add('active'); mgState.activeCell = cell;
+}
+function onCellClick(cell) {
+  if (!mgState.active || cell !== mgState.activeCell) return;
+  cell.classList.remove('active'); cell.classList.add('hit');
+  setTimeout(() => cell.classList.remove('hit'), 200);
+  addAIProgress(4); Sound.coin();
+  spawnFloatCoin('+4%', window.innerWidth/2, window.innerHeight/2);
+  nextFlash();
+  if (state.aiLevel >= BALANCE.aiMaxLevel) stopMinigame();
+}
+window.spawnOrderFromUI = () => { spawnOrder(); exitPC(); };
+
+const els = {
+  money: document.getElementById('hud-money'),
+  aiLevel: document.getElementById('hud-ai-level'),
+  location: document.getElementById('hud-location'),
+};
+function updateHUD() {
+  els.money.textContent = Math.floor(state.money);
+  els.aiLevel.textContent = state.aiLevel;
+  const inHouse = player.pos.z < 4.2 && player.pos.x > -8.2 && player.pos.x < 8.2;
+  els.location.textContent = inHouse ? '🏠 Дом' : '🌳 Улица';
+  updateAIProgressUI();
+}
+function spawnFloatCoin(amount, x, y) {
+  const el = document.createElement('div');
+  el.className = 'float-coin';
+  el.textContent = `+${amount}`;
+  el.style.left = `${x}px`; el.style.top = `${y}px`;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1000);
+}
+let toastTimer = null;
+function showToast(text) {
+  const el = document.getElementById('toast');
+  el.textContent = text; el.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+const cutscene = document.getElementById('cutscene');
+const cutsceneText = document.getElementById('cutscene-text');
+const cutsceneBtn = document.getElementById('cutscene-btn');
+const nameModal = document.getElementById('cutscene-name-modal');
+const gameNameInput = document.getElementById('game-name-input');
+const gameNameConfirm = document.getElementById('game-name-confirm');
+const cutsceneLines = [
+  'Ты лежишь на кровати, листаешь телефон...',
+  '💡 Вдруг в голову приходит мысль: «А что если сделать свою игру про ИИ?»',
+  'Ты открываешь редактор и начинаешь...',
+  '💡 Как назовём игру?'
+];
+let cutsceneIdx = 0;
+function showCutscene() { cutscene.classList.remove('hidden'); cutsceneIdx = 0; updateCutscene(); }
+function updateCutscene() {
+  cutsceneText.classList.add('fade');
+  setTimeout(() => {
+    cutsceneText.textContent = cutsceneLines[cutsceneIdx];
+    cutsceneText.classList.remove('fade');
+  }, 200);
+  cutsceneBtn.textContent = cutsceneIdx < cutsceneLines.length - 1 ? 'Далее' : 'Назвать игру';
+}
+cutsceneBtn.addEventListener('click', () => {
+  Sound.click();
+  if (cutsceneIdx < cutsceneLines.length - 1) { cutsceneIdx++; updateCutscene(); }
+  else { cutscene.classList.add('hidden'); nameModal.classList.add('show'); }
+});
+gameNameConfirm.addEventListener('click', () => {
+  const name = gameNameInput.value.trim() || 'AI Tycoon';
+  state.gameName = name; state.cutsceneDone = true;
+  document.title = name; saveState();
+  nameModal.classList.remove('show'); Sound.levelUp();
+  showToast(`🎮 Игра «${name}» создана!`); updateHUD();
+});
+
+let state = loadState();
+state.mode = 'room';
+applyPcTier(state.pcTier);
+let orderTimer = 0;
+const ORDER_INTERVAL = 60;
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveState(); });
+state.orders.forEach(o => {
+  if (!o.mesh) {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.6,0.6,0.6), MAT.wood);
+    box.position.set(o.x,0.3,o.z); scene.add(box); o.mesh = box;
+    const marker = new THREE.Mesh(new THREE.ConeGeometry(0.2,0.4,4),
+      new THREE.MeshBasicMaterial({color:0xffdd44}));
+    marker.position.set(o.x,1.5,o.z); marker.rotation.x = Math.PI;
+    scene.add(marker); o.marker = marker;
+  }
+});
+
+const mainMenu = document.getElementById('main-menu');
+const settingsModal = document.getElementById('settings-modal');
+const supportModal = document.getElementById('support-modal');
+let soundEnabled = true, shadowsEnabled = true, settingsTab = 'graphics';
+document.getElementById('menu-play').addEventListener('click', () => {
+  Sound.click(); mainMenu.classList.add('hidden');
+  if (!state.cutsceneDone) showCutscene();
+});
+document.getElementById('menu-settings').addEventListener('click', () => {
+  Sound.click(); settingsModal.classList.remove('hidden'); renderSettings();
+});
+document.getElementById('menu-support').addEventListener('click', () => {
+  Sound.click(); supportModal.classList.remove('hidden');
+});
+document.getElementById('settings-close').addEventListener('click', () => {
+  Sound.click(); settingsModal.classList.add('hidden');
+});
+document.getElementById('support-close').addEventListener('click', () => {
+  Sound.click(); supportModal.classList.add('hidden');
+});
+document.querySelectorAll('.settings-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.settings-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active'); settingsTab = tab.dataset.tab; renderSettings();
+  });
+});
+function renderSettings() {
+  const c = document.getElementById('settings-content');
+  if (settingsTab === 'graphics') {
+    c.innerHTML = `<div class="setting-row"><span>Тени</span>
+      <button id="toggle-shadows" class="menu-btn small">${shadowsEnabled ? 'Вкл' : 'Выкл'}</button></div>`;
+    document.getElementById('toggle-shadows').onclick = () => {
+      shadowsEnabled = !shadowsEnabled; renderer.shadowMap.enabled = shadowsEnabled; renderSettings();
+    };
+  } else if (settingsTab === 'controls') {
+    c.innerHTML = `<div class="setting-row"><span>Чувствительность</span>
+      <input id="sens-range" type="range" min="0.5" max="2" step="0.1" value="${sensitivity}"></div>`;
+    document.getElementById('sens-range').oninput = e => { sensitivity = parseFloat(e.target.value); };
+  } else if (settingsTab === 'sound') {
+    c.innerHTML = `<div class="setting-row"><span>Звук</span>
+      <button id="toggle-sound" class="menu-btn small">${soundEnabled ? 'Вкл' : 'Выкл'}</button></div>
+      <div class="setting-row"><span>Сброс прогресса</span>
+      <button id="reset-progress" class="menu-btn small danger">Сбросить</button></div>`;
+    document.getElementById('toggle-sound').onclick = () => { soundEnabled = !soundEnabled; renderSettings(); };
+    document.getElementById('reset-progress').onclick = () => {
+      if (confirm('Сбросить весь прогресс?')) { resetSave(); state = loadState(); applyPcTier(state.pcTier); updateHUD(); showToast('Сброшен'); }
+    };
+  }
+}
+function resetSave() { localStorage.removeItem(SAVE_KEY); }
+
+const clock = new THREE.Clock();
+let coinAccum = 0, lastCoinTime = 0, stepTimer = 0;
+let fpsFrames = 0, fpsTime = 0;
+
+function tick() {
+  const dt = Math.min(clock.getDelta(), 0.1);
+  const now = performance.now();
+  orderTimer += dt;
+  if (orderTimer > ORDER_INTERVAL && state.orders.length < 2) { orderTimer = 0; spawnOrder(); }
+
+  if (state.mode === 'room') {
+    const forward = new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
+    const right = new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw));
+    const move = new THREE.Vector3();
+    if (keys['KeyW'] || keys['ArrowUp']) move.add(forward);
+    if (keys['KeyS'] || keys['ArrowDown']) move.sub(forward);
+    if (keys['KeyA'] || keys['ArrowLeft']) move.sub(right);
+    if (keys['KeyD'] || keys['ArrowRight']) move.add(right);
+    if (joyActive) { move.addScaledVector(forward,-joyVector.y); move.addScaledVector(right,joyVector.x); }
+    if (move.length() > 0) {
+      move.normalize().multiplyScalar(MOVE_SPEED * dt);
+      const newX = player.pos.x + move.x, newZ = player.pos.z + move.z;
+      let canX = true, canZ = true;
+      for (const c of colliders) {
+        if (newX > c.minX-0.3 && newX < c.maxX+0.3 && player.pos.z > c.minZ-0.3 && player.pos.z < c.maxZ+0.3) canX = false;
+        if (player.pos.x > c.minX-0.3 && player.pos.x < c.maxX+0.3 && newZ > c.minZ-0.3 && newZ < c.maxZ+0.3) canZ = false;
+      }
+      if (canX) player.pos.x = newX;
+      if (canZ) player.pos.z = newZ;
+      player.pos.x = Math.max(-19, Math.min(19, player.pos.x));
+      player.pos.z = Math.max(-9.5, Math.min(26, player.pos.z));
+      stepTimer += dt;
+      if (stepTimer > 0.35) { stepTimer = 0; Sound.step(); }
+    }
+    camera.position.copy(player.pos); camera.position.y = EYE_HEIGHT;
+    camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+
+    hand.position.copy(camera.position); hand.quaternion.copy(camera.quaternion);
+    let tx = HAND_REST.x, ty = HAND_REST.y, tz = HAND_REST.z;
+    if (handPulse > 0) {
+      const k = Math.sin(handPulse*Math.PI);
+      tx = HAND_REST.x + (HAND_ACTION.x-HAND_REST.x)*k;
+      ty = HAND_REST.y + (HAND_ACTION.y-HAND_REST.y)*k;
+      tz = HAND_REST.z + (HAND_ACTION.z-HAND_REST.z)*k;
+      handPulse = Math.max(0, handPulse - dt*3);
+    }
+    const off = new THREE.Vector3(tx,ty,tz).applyQuaternion(camera.quaternion);
+    hand.position.copy(camera.position).add(off);
+
+    const nearest = findNearest();
+    if (nearest) { hintEl.textContent = (isTouch ? '👆 ' : '[E] ') + nearest.label; hintEl.classList.add('show'); }
+    else hintEl.classList.remove('show');
+
+    const income = BALANCE.incomePerSec(state.aiLevel) * dt * 0.3;
+    state.money += income; coinAccum += income;
+    if (coinAccum >= 1 && now - lastCoinTime > 2000) {
+      const amount = Math.floor(coinAccum); coinAccum -= amount; lastCoinTime = now;
+      const rect = els.money.getBoundingClientRect();
+      spawnFloatCoin(amount, rect.left+rect.width/2, rect.top+rect.height/2);
+    }
+  }
+
+  const pulse = 0.5 + 0.5*Math.sin(now*0.003);
+  pcGroup.screenMat.color.setRGB(0.31+pulse*0.15, 0.55+pulse*0.1, 1.0);
+  updateOrders(); updateHUD();
+  fpsFrames++; fpsTime += dt;
+  if (fpsTime >= 0.5) {
+    document.getElementById('hud-fps').textContent = Math.round(fpsFrames/fpsTime);
+    fpsFrames = 0; fpsTime = 0;
+  }
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+tick();
+setInterval(saveState, 5000);
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW error', e));
+  });
+}
+</script>
+</body>
+</html>
